@@ -31,12 +31,12 @@ object DiagnosticLog {
             ""
         }
         return buildString {
-            appendLine("HMJS Android diagnostic log")
+            appendLine("B2500 Evidence Android diagnostic log")
             appendLine("Exported: ${formatter.format(Date())}")
             appendLine("Android: ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})")
             appendLine("Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
             appendLine()
-            append(entries.ifBlank { "No HMJS diagnostic events were recorded.\n" })
+            append(entries.ifBlank { "No B2500 Evidence diagnostic events were recorded.\n" })
         }
     }
 

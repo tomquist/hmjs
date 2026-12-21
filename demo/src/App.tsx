@@ -1140,16 +1140,18 @@ const App: React.FC = () => {
   return (
     <div className="container">
       <header>
-        <h1>Marstek BLE Tool</h1>
+        <h1>B2500 Evidence</h1>
         <p>
-          Connect to your Marstek battery or meter and manage its settings.
+          Capture battery diagnostics and connection evidence for Marstek
+          support.
           {family && ` Connected device: ${DEVICE_FAMILIES[family].label}.`}
         </p>
       </header>
       <div className="risk-notice" role="note">
         <strong>Unofficial experimental app — use at your own risk.</strong>{" "}
-        HMJS is not affiliated with Marstek and can change battery settings.
-        Back up important settings and verify every change on the device.
+        B2500 Evidence is an unofficial HMJS fork and can change battery
+        settings. Back up important settings and verify every change on the
+        device.
       </div>
 
       <ConnectionPanel

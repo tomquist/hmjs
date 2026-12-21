@@ -56,7 +56,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         DiagnosticLog.currentContext = applicationContext
-        DiagnosticLog.record("HMJS activity starting")
+        DiagnosticLog.record("B2500 Evidence activity starting")
         webView = WebView(this).also {
             setContentView(it)
         }
@@ -148,7 +148,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
-        private const val LOG_TAG = "HMJS"
+        private const val LOG_TAG = "B2500Evidence"
     }
 }
 

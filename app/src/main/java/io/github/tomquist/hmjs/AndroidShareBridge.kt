@@ -50,7 +50,7 @@ class AndroidShareBridge(private val activity: Activity) {
             val sendIntent = Intent(Intent.ACTION_SEND).apply {
                 type = if (safeName.endsWith(".txt")) "text/plain" else "application/json"
                 putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, "HMJS battery diagnostic log")
+                putExtra(Intent.EXTRA_SUBJECT, "B2500 Evidence battery diagnostic log")
                 putExtra(Intent.EXTRA_TEXT, safeName)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }

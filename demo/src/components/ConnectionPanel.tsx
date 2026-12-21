@@ -20,6 +20,8 @@ interface ConnectionPanelProps {
   onAutoReconnectChange: (checked: boolean) => void;
   onAllowAnyDeviceChange: (checked: boolean) => void;
   onDeviceTypeChange: (type: DeviceType) => void;
+  onDeviceRename: (name: string) => void;
+  onShareDebugLog: () => void;
   /** WebSocket URL of a device emulated by marsemu; empty = Web Bluetooth */
   emulatorUrl: string;
   onEmulatorUrlChange: (url: string) => void;
@@ -38,6 +40,8 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
   onAutoReconnectChange,
   onAllowAnyDeviceChange,
   onDeviceTypeChange,
+  onDeviceRename,
+  onShareDebugLog,
   emulatorUrl,
   onEmulatorUrlChange,
 }) => {
@@ -56,12 +60,45 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
         <button onClick={onDisconnect} disabled={!isConnected}>
           Disconnect
         </button>
+        {window.HMAndroidDiagnostics && (
+          <button type="button" onClick={onShareDebugLog}>
+            Share debug log
+          </button>
+        )}
       </div>
       <div className="current-device">
         {isConnected && selectedDevice ? (
-          <span>
-            Connected to: <strong>{selectedDevice.name}</strong>
-          </span>
+          <div className="device-name-editor">
+            <label htmlFor="device-custom-name">Device name</label>
+            <div>
+              <input
+                id="device-custom-name"
+                key={selectedDevice.id}
+                type="text"
+                defaultValue={selectedDevice.name}
+                maxLength={80}
+                onBlur={(event) => onDeviceRename(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") event.currentTarget.blur();
+                }}
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  onDeviceRename(
+                    (
+                      document.getElementById(
+                        "device-custom-name",
+                      ) as HTMLInputElement | null
+                    )?.value ?? "",
+                  )
+                }
+              >
+                Save
+              </button>
+            </div>
+            <small>Bluetooth address: {selectedDevice.id}</small>
+          </div>
         ) : (
           <span>No device connected</span>
         )}

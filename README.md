@@ -68,6 +68,75 @@ Open your browser to the provided URL and use the demo interface to:
 - Read and edit the manual-mode timer schedule
 - Configure device settings
 
+## Android app
+
+The repository includes a native Android shell. It reuses the React interface
+and protocol implementation, while a Kotlin bridge supplies the Web Bluetooth
+operations that Android's WebView does not provide itself. Device discovery
+uses Android's native BLE picker and the app requests the required runtime
+Bluetooth/location permissions.
+
+Build the APK on Windows:
+
+```powershell
+npm install
+npm run build:android:apk
+```
+
+On macOS/Linux, build the web assets and then use the Gradle wrapper:
+
+```bash
+npm install
+npm run build:android
+./gradlew assembleDebug
+```
+
+The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+Android Studio can also open the repository root directly after
+`npm run build:android` has generated the packaged web assets.
+
+To investigate a crash, connect a USB-debuggable phone or start an emulator,
+then run:
+
+```bash
+adb logcat -c
+adb logcat -v threadtime HMJS:V AndroidRuntime:E chromium:E *:S
+```
+
+Launch HMJS after starting that command. Native Java/Kotlin crashes include the
+`FATAL EXCEPTION` stack trace, and WebView JavaScript, console, and resource
+errors are logged with the `HMJS` tag. To save the output for later:
+
+```bash
+adb logcat -v threadtime HMJS:V AndroidRuntime:E chromium:E *:S -d > hmjs-logcat.txt
+```
+
+The Android build requires JDK 17 through 24 and Android SDK Platform 37. The
+native bridge targets Android 8.0 (API 26) and newer.
+
+### Device names and diagnostic logs
+
+Open the connection panel while a device is connected to save a custom name.
+Names are stored on the phone against the Bluetooth MAC address and appear in
+the live scan list on future scans.
+
+The Android scan screen remains open while scanning and updates each matching
+device continuously. It shows the current RSSI, sorts nearby devices by signal,
+and displays both a remembered custom name and the device's advertised name.
+
+The **Diagnostics** tab records a sample every minute with input power, stored
+energy, state of charge, and all available cell voltages. Samples are written
+to local storage after every successful poll, survive app restarts, and resume
+when the same device reconnects. Recording continues across tabs; while an
+Android recording is active the app keeps the screen awake so the one-minute
+timer is not suspended. Exporting uses Android's share sheet and produces a
+JSON file suitable for email or cloud storage.
+
+Use **Share debug log** in the connection panel to send an HMJS-specific text
+log from the phone. It includes app timestamps, BLE scan/connection actions,
+WebView console messages, connection errors, and device/Android details without
+requiring `adb logcat`.
+
 ### Without a device: the marsemu emulator
 
 [marsemu](https://github.com/tomquist/marsemu) runs a device's own firmware

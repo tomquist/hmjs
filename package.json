@@ -28,6 +28,8 @@
     "build:protocol": "cd packages/protocol && tsc",
     "build:ble": "cd packages/ble && tsc",
     "build:demo": "cd demo && tsc && npm run build:webpack",
+    "build:android": "npm run build && node scripts/copy-android-assets.js",
+    "build:android:apk": "npm run build:android && gradlew.bat assembleDebug",
     "start": "cd demo && npm run start",
     "lint": "eslint . --ext .ts,.tsx",
     "lint:fix": "eslint . --ext .ts,.tsx --fix",

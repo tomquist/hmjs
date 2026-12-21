@@ -19,7 +19,6 @@ import {
   DeviceFamily,
 } from "@tomquist/hmjs-protocol";
 import {
-  DisclaimerModal,
   BluetoothUnsupportedModal,
   ConnectionPanel,
   DeviceInfoTab,
@@ -30,8 +29,13 @@ import {
   DeviceControlTab,
   AdvancedTab,
   FamilyStatusTab,
+  DiagnosticsTab,
 } from "./components";
 import { isIOS, isBluetoothSupported } from "./utils/platform.js";
+import {
+  getRememberedDeviceName,
+  rememberDeviceName,
+} from "./utils/deviceNames.js";
 
 // Tabs enum
 enum TabType {
@@ -42,6 +46,7 @@ enum TabType {
   Configuration = "config-tab",
   DeviceControl = "device-control-tab",
   FamilyStatus = "family-status-tab",
+  Diagnostics = "diagnostics-tab",
   Advanced = "advanced-tab",
 }
 
@@ -61,9 +66,6 @@ interface FoundDevice {
 }
 
 const App: React.FC = () => {
-  // Disclaimer state
-  const [disclaimerAccepted, setDisclaimerAccepted] = useState(false);
-
   // An emulated device in marsemu (?emulator=ws://localhost:7101/) instead
   // of Web Bluetooth
   const [emulatorUrl, setEmulatorUrl] = useState(
@@ -168,6 +170,17 @@ const App: React.FC = () => {
     // Log function for device manager
     const logFunction = (message: string, ...args: unknown[]): void => {
       console.log(message, ...args);
+      window.HMAndroidDiagnostics?.log(
+        `${new Date().toISOString()} ${message} ${args
+          .map((value) => {
+            try {
+              return typeof value === "string" ? value : JSON.stringify(value);
+            } catch {
+              return String(value);
+            }
+          })
+          .join(" ")}`.trim(),
+      );
 
       // Format the message if it has replacements
       let formattedMessage = message;
@@ -204,12 +217,16 @@ const App: React.FC = () => {
     // Set up event listeners
     deviceManager.on("connect", (device: BluetoothDevice) => {
       setIsConnected(true);
-      setConnectionStatus(`Connected to ${device.name || "device"}`);
+      const rememberedName = getRememberedDeviceName(
+        device.id || "unknown",
+        device.name || "Unknown Device",
+      );
+      setConnectionStatus(`Connected to ${rememberedName}`);
 
       // Update the selected device if needed
       const newDevice = {
         device,
-        name: device.name || "Unknown Device",
+        name: rememberedName,
         id: device.id || "unknown",
       };
       setSelectedDevice(newDevice);
@@ -268,11 +285,15 @@ const App: React.FC = () => {
       setIsConnected(true);
       // the same device: its family, which the disconnect cleared
       setFamily(deviceManager.getFamily());
-      setConnectionStatus(`Reconnected to ${device.name || "device"}`);
+      const name = getRememberedDeviceName(
+        device.id || "unknown",
+        device.name || "device",
+      );
+      setConnectionStatus(`Reconnected to ${name}`);
 
       setSelectedDevice({
         device,
-        name: device.name || "Unknown Device",
+        name,
         id: device.id || "unknown",
       });
     });
@@ -398,7 +419,10 @@ const App: React.FC = () => {
           // Only proceed if we have a valid device. Whitelabeled devices may
           // advertise no name, so allow unnamed devices when accept-all is on.
           if (device.id && (device.name || allowAnyDevice)) {
-            const deviceName = device.name || "Unnamed Device";
+            const deviceName = getRememberedDeviceName(
+              device.id,
+              device.name || "Unnamed Device",
+            );
             const newDevice = {
               device,
               name: deviceName,
@@ -1113,10 +1137,6 @@ const App: React.FC = () => {
     );
   }
 
-  if (!disclaimerAccepted) {
-    return <DisclaimerModal onAccept={() => setDisclaimerAccepted(true)} />;
-  }
-
   return (
     <div className="container">
       <header>
@@ -1140,6 +1160,15 @@ const App: React.FC = () => {
         onAutoReconnectChange={setAutoReconnect}
         onAllowAnyDeviceChange={setAllowAnyDevice}
         onDeviceTypeChange={setDeviceType}
+        onDeviceRename={(name) => {
+          if (!selectedDevice) return;
+          const fallback = selectedDevice.device.name || "Unnamed Device";
+          const remembered = name.trim() || fallback;
+          rememberDeviceName(selectedDevice.id, name);
+          setSelectedDevice({ ...selectedDevice, name: remembered });
+          setConnectionStatus(`Connected to ${remembered}`);
+        }}
+        onShareDebugLog={() => window.HMAndroidDiagnostics?.shareDebugLog()}
         emulatorUrl={emulatorUrl}
         onEmulatorUrlChange={setEmulatorUrl}
       />
@@ -1194,6 +1223,12 @@ const App: React.FC = () => {
           onClick={() => setActiveTab(TabType.FamilyStatus)}
         >
           {isB2500 ? "More" : "Status"}
+        </button>
+        <button
+          className={`tab-button ${activeTab === TabType.Diagnostics ? "active" : ""}`}
+          onClick={() => setActiveTab(TabType.Diagnostics)}
+        >
+          Diagnostics
         </button>
         <button
           className={`tab-button ${activeTab === TabType.Advanced ? "active" : ""}`}
@@ -1280,6 +1315,24 @@ const App: React.FC = () => {
               ])
             }
           />
+        )}
+        {selectedDevice && (
+          <div hidden={activeTab !== TabType.Diagnostics}>
+            <DiagnosticsTab
+              key={selectedDevice.id}
+              isConnected={isConnected}
+              family={family ?? "b2500"}
+              manager={deviceManagerRef.current}
+              deviceId={selectedDevice.id}
+              deviceName={selectedDevice.name}
+              log={addLog}
+            />
+          </div>
+        )}
+        {activeTab === TabType.Diagnostics && !selectedDevice && (
+          <div className="tab-content">
+            Connect to a battery to start diagnostic logging.
+          </div>
         )}
 
         {activeTab === TabType.Advanced && (

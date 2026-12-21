@@ -5,10 +5,10 @@ import { shareJsonFile } from "../utils/shareJson.js";
 
 interface DiagnosticsTabProps {
   isConnected: boolean;
-  family: DeviceFamily;
+  family?: DeviceFamily;
   manager: BLEDeviceManager | null;
-  deviceId: string;
-  deviceName: string;
+  deviceId?: string;
+  deviceName?: string;
   log: (message: string) => void;
 }
 
@@ -22,7 +22,7 @@ export interface DiagnosticSample {
   cellVoltagesMv: number[] | null;
 }
 
-interface DiagnosticSession {
+export interface DiagnosticSession {
   schemaVersion: 1;
   device: {
     id: string;
@@ -77,6 +77,34 @@ const loadSession = (
     // A damaged local record must not prevent a new diagnostic session.
   }
   return blankSession(deviceId, deviceName, family);
+};
+
+export const listDiagnosticSessions = (): DiagnosticSession[] => {
+  const sessions: DiagnosticSession[] = [];
+  for (let index = 0; index < localStorage.length; index += 1) {
+    const key = localStorage.key(index);
+    if (!key?.startsWith(STORAGE_PREFIX)) continue;
+    try {
+      const parsed = JSON.parse(
+        localStorage.getItem(key) ?? "",
+      ) as DiagnosticSession;
+      if (
+        parsed.schemaVersion === 1 &&
+        parsed.device?.id &&
+        parsed.samples?.length &&
+        parsed.pollIntervalSeconds === 60
+      ) {
+        sessions.push(parsed);
+      }
+    } catch {
+      // Ignore unrelated or damaged local records.
+    }
+  }
+  return sessions.sort((a, b) =>
+    (b.samples.at(-1)?.timestamp ?? "").localeCompare(
+      a.samples.at(-1)?.timestamp ?? "",
+    ),
+  );
 };
 
 const asRecord = (value: unknown): Record<string, unknown> =>
@@ -154,8 +182,32 @@ const DiagnosticsTab: React.FC<DiagnosticsTabProps> = ({
   deviceName,
   log,
 }) => {
+  const [availableSessions, setAvailableSessions] = useState(() =>
+    listDiagnosticSessions(),
+  );
+  const [selectedDeviceId, setSelectedDeviceId] = useState(
+    () => deviceId ?? listDiagnosticSessions()[0]?.device.id ?? "",
+  );
+  const activeFamily = family ?? "b2500";
+  const selectedSessionId = selectedDeviceId || deviceId || "";
+  const selectedSessionName =
+    availableSessions.find(
+      (savedSession) => savedSession.device.id === selectedSessionId,
+    )?.device.name ??
+    (selectedSessionId === deviceId ? deviceName : undefined) ??
+    "Unnamed battery";
+  const selectedSessionFamily =
+    availableSessions.find(
+      (savedSession) => savedSession.device.id === selectedSessionId,
+    )?.device.family ?? activeFamily;
   const [session, setSession] = useState(() =>
-    loadSession(deviceId, deviceName, family),
+    selectedSessionId
+      ? loadSession(
+          selectedSessionId,
+          selectedSessionName,
+          selectedSessionFamily,
+        )
+      : null,
   );
   const [polling, setPolling] = useState(false);
   const [lastError, setLastError] = useState("");
@@ -163,25 +215,41 @@ const DiagnosticsTab: React.FC<DiagnosticsTabProps> = ({
   const logRef = useRef(log);
   logRef.current = log;
 
-  const saveSession = useCallback(
-    (next: DiagnosticSession) => {
-      localStorage.setItem(sessionStorageKey(deviceId), JSON.stringify(next));
-      setSession(next);
-    },
-    [deviceId],
-  );
+  const saveSession = useCallback((next: DiagnosticSession) => {
+    localStorage.setItem(
+      sessionStorageKey(next.device.id),
+      JSON.stringify(next),
+    );
+    setSession(next);
+    setAvailableSessions(listDiagnosticSessions());
+  }, []);
 
   const poll = useCallback(async () => {
-    if (!manager || !isConnected || pollingRef.current) return;
+    if (
+      !manager ||
+      !isConnected ||
+      !deviceId ||
+      selectedSessionId !== deviceId ||
+      !family ||
+      !session ||
+      pollingRef.current
+    ) {
+      return;
+    }
     pollingRef.current = true;
     setPolling(true);
     setLastError("");
     try {
       const sample = await collectDiagnosticSample(manager, family);
       setSession((current) => {
+        if (!current) return current;
         const next = {
           ...current,
-          device: { id: deviceId, name: deviceName, family },
+          device: {
+            id: deviceId,
+            name: deviceName ?? "Unnamed battery",
+            family,
+          },
           samples: [...current.samples, sample],
         };
         localStorage.setItem(sessionStorageKey(deviceId), JSON.stringify(next));
@@ -196,26 +264,55 @@ const DiagnosticsTab: React.FC<DiagnosticsTabProps> = ({
       pollingRef.current = false;
       setPolling(false);
     }
-  }, [deviceId, deviceName, family, isConnected, manager]);
+  }, [
+    deviceId,
+    deviceName,
+    family,
+    isConnected,
+    manager,
+    selectedSessionId,
+    session,
+  ]);
 
   useEffect(() => {
-    const loaded = loadSession(deviceId, deviceName, family);
-    setSession(loaded);
-  }, [deviceId, deviceName, family]);
+    const sessions = listDiagnosticSessions();
+    setAvailableSessions(sessions);
+    const nextId = deviceId ?? selectedDeviceId ?? sessions[0]?.device.id ?? "";
+    if (nextId !== selectedDeviceId) setSelectedDeviceId(nextId);
+    setSession(
+      nextId
+        ? loadSession(
+            nextId,
+            nextId === deviceId
+              ? (deviceName ?? "Unnamed battery")
+              : (sessions.find((saved) => saved.device.id === nextId)?.device
+                  .name ?? "Unnamed battery"),
+            nextId === deviceId
+              ? activeFamily
+              : (sessions.find((saved) => saved.device.id === nextId)?.device
+                  .family ?? activeFamily),
+          )
+        : null,
+    );
+  }, [activeFamily, deviceId, deviceName, selectedDeviceId]);
 
   useEffect(() => {
-    if (!session.active || !isConnected) return;
+    if (!session?.active || !isConnected || selectedSessionId !== deviceId)
+      return;
     void poll();
     const timer = window.setInterval(() => void poll(), POLL_INTERVAL_MS);
     return () => window.clearInterval(timer);
-  }, [isConnected, poll, session.active]);
+  }, [deviceId, isConnected, poll, selectedSessionId, session?.active]);
 
   useEffect(() => {
-    window.HMAndroidDiagnostics?.setKeepScreenOn(session.active && isConnected);
+    window.HMAndroidDiagnostics?.setKeepScreenOn(
+      Boolean(session?.active && isConnected && selectedSessionId === deviceId),
+    );
     return () => window.HMAndroidDiagnostics?.setKeepScreenOn(false);
-  }, [isConnected, session.active]);
+  }, [deviceId, isConnected, selectedSessionId, session?.active]);
 
   const start = () => {
+    if (!session) return;
     const next =
       session.samples.length === 0
         ? { ...session, startedAt: new Date().toISOString(), active: true }
@@ -223,9 +320,10 @@ const DiagnosticsTab: React.FC<DiagnosticsTabProps> = ({
     saveSession(next);
   };
 
-  const stop = () => saveSession({ ...session, active: false });
+  const stop = () => session && saveSession({ ...session, active: false });
 
   const clear = () => {
+    if (!session) return;
     if (
       !window.confirm(
         "Delete all locally stored diagnostic samples for this device?",
@@ -233,25 +331,55 @@ const DiagnosticsTab: React.FC<DiagnosticsTabProps> = ({
     ) {
       return;
     }
-    saveSession(blankSession(deviceId, deviceName, family));
+    localStorage.removeItem(sessionStorageKey(session.device.id));
+    const remaining = listDiagnosticSessions();
+    setAvailableSessions(remaining);
+    const nextId = deviceId ?? remaining[0]?.device.id ?? "";
+    setSelectedDeviceId(nextId);
+    setSession(
+      deviceId
+        ? blankSession(deviceId, deviceName ?? "Unnamed battery", activeFamily)
+        : nextId
+          ? loadSession(
+              nextId,
+              remaining[0].device.name,
+              remaining[0].device.family,
+            )
+          : null,
+    );
   };
 
   const exportJson = async () => {
-    if (session.samples.length === 0) return;
+    if (!session?.samples.length) return;
     const exportData = {
       ...session,
       active: false,
       exportedAt: new Date().toISOString(),
     };
-    const fileName = `hmjs-${(deviceName || "device")
+    const fileName = `b2500-evidence-${(session.device.name || "device")
       .replace(/[^a-z0-9_-]+/gi, "-")
       .replace(/^-|-$/g, "")
       .toLowerCase()}-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
     await shareJsonFile(fileName, JSON.stringify(exportData, null, 2));
   };
 
-  const latest = session.samples.at(-1);
-  const unavailable = family === "meter";
+  const latest = session?.samples.at(-1);
+  const unavailable = session?.device.family === "meter";
+  const liveConnection = Boolean(
+    isConnected && deviceId && selectedSessionId === deviceId,
+  );
+
+  if (!session) {
+    return (
+      <div className="diagnostics-panel">
+        <h2>Battery diagnostics</h2>
+        <p>
+          No recordings are stored on this phone yet. Connect to a battery to
+          start the first recording.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="diagnostics-panel">
@@ -259,9 +387,25 @@ const DiagnosticsTab: React.FC<DiagnosticsTabProps> = ({
         <div>
           <h2>Battery diagnostics</h2>
           <p>
-            Records a sample once per minute while this screen is kept open.
-            Every sample is saved locally on the phone.
+            Saved samples remain available when the battery is disconnected.
+            Connect the selected battery to record more.
           </p>
+          {availableSessions.length > 1 && (
+            <label className="diagnostic-session-selector">
+              Saved battery:
+              <select
+                value={selectedSessionId}
+                onChange={(event) => setSelectedDeviceId(event.target.value)}
+              >
+                {availableSessions.map((saved) => (
+                  <option key={saved.device.id} value={saved.device.id}>
+                    {saved.device.name} ({saved.device.id}) —{" "}
+                    {saved.samples.length} samples
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
         <span className={`recording-badge ${session.active ? "active" : ""}`}>
           {session.active ? (isConnected ? "Recording" : "Waiting") : "Stopped"}
@@ -271,7 +415,7 @@ const DiagnosticsTab: React.FC<DiagnosticsTabProps> = ({
       <div className="button-group diagnostics-actions">
         <button
           onClick={start}
-          disabled={session.active || !isConnected || unavailable}
+          disabled={session.active || !liveConnection || unavailable}
         >
           Start recording
         </button>
@@ -280,7 +424,7 @@ const DiagnosticsTab: React.FC<DiagnosticsTabProps> = ({
         </button>
         <button
           onClick={() => void poll()}
-          disabled={!isConnected || polling || unavailable}
+          disabled={!liveConnection || polling || unavailable}
         >
           Sample now
         </button>
@@ -321,6 +465,11 @@ const DiagnosticsTab: React.FC<DiagnosticsTabProps> = ({
       </div>
 
       {polling && <p className="diagnostic-status">Reading battery data...</p>}
+      {!liveConnection && (
+        <p className="diagnostic-status">
+          Offline view — connect to {session.device.name} to record new samples.
+        </p>
+      )}
       {lastError && <p className="error-message">{lastError}</p>}
       {unavailable && (
         <p className="error-message">

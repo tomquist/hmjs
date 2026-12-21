@@ -1,7 +1,12 @@
 import type { BLEDeviceManager } from "@tomquist/hmjs-ble";
-import { collectDiagnosticSample } from "./DiagnosticsTab";
+import {
+  collectDiagnosticSample,
+  listDiagnosticSessions,
+} from "./DiagnosticsTab";
 
 describe("collectDiagnosticSample", () => {
+  beforeEach(() => localStorage.clear());
+
   it("combines B2500 input power and records cells, energy and SOC", async () => {
     const manager = {
       getRuntimeInfo: jest.fn().mockResolvedValue({
@@ -55,5 +60,42 @@ describe("collectDiagnosticSample", () => {
         cellVoltagesMv: [3400, 3402],
       }),
     );
+  });
+
+  it("discovers saved recordings without a device connection", () => {
+    localStorage.setItem(
+      "hmjs.diagnostics.AA:BB:CC:DD:EE:FF",
+      JSON.stringify({
+        schemaVersion: 1,
+        device: {
+          id: "AA:BB:CC:DD:EE:FF",
+          name: "Faulty B2500",
+          family: "b2500",
+        },
+        pollIntervalSeconds: 60,
+        startedAt: "2026-01-01T10:00:00.000Z",
+        active: false,
+        samples: [
+          {
+            timestamp: "2026-01-01T10:01:00.000Z",
+            inputPowerWatts: 500,
+            input1PowerWatts: 500,
+            input2PowerWatts: null,
+            storedEnergyWh: 1500,
+            socPercent: 75,
+            cellVoltagesMv: [3300, 3301],
+          },
+        ],
+      }),
+    );
+
+    expect(listDiagnosticSessions()).toEqual([
+      expect.objectContaining({
+        device: expect.objectContaining({
+          id: "AA:BB:CC:DD:EE:FF",
+          name: "Faulty B2500",
+        }),
+      }),
+    ]);
   });
 });

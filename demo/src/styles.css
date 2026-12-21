@@ -209,6 +209,22 @@ header h1 {
   overflow-wrap: anywhere;
 }
 
+.diagnostic-session-selector {
+  display: grid;
+  gap: 5px;
+  margin-top: 14px;
+  font-weight: 600;
+}
+
+.diagnostic-session-selector select {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  background: white;
+  font: inherit;
+}
+
 .diagnostic-status {
   color: #2563eb;
 }

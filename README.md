@@ -57,6 +57,10 @@ This fork adds Android-specific tools:
 7. Select **Export / share JSON** and email the generated file to support or
    save it to cloud storage.
 
+Previously recorded sessions remain available from **Diagnostics** even when
+the battery is not currently connected. Select the saved battery name to view,
+export, or clear its recordings.
+
 If the battery cannot connect, use **Share debug log** from the connection
 panel and include that text file with the support case.
 

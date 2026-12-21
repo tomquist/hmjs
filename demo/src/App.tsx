@@ -1323,24 +1323,16 @@ const App: React.FC = () => {
             }
           />
         )}
-        {selectedDevice && (
-          <div hidden={activeTab !== TabType.Diagnostics}>
-            <DiagnosticsTab
-              key={selectedDevice.id}
-              isConnected={isConnected}
-              family={family ?? "b2500"}
-              manager={deviceManagerRef.current}
-              deviceId={selectedDevice.id}
-              deviceName={selectedDevice.name}
-              log={addLog}
-            />
-          </div>
-        )}
-        {activeTab === TabType.Diagnostics && !selectedDevice && (
-          <div className="tab-content">
-            Connect to a battery to start diagnostic logging.
-          </div>
-        )}
+        <div hidden={activeTab !== TabType.Diagnostics}>
+          <DiagnosticsTab
+            isConnected={isConnected}
+            family={family}
+            manager={deviceManagerRef.current}
+            deviceId={selectedDevice?.id}
+            deviceName={selectedDevice?.name}
+            log={addLog}
+          />
+        </div>
 
         {activeTab === TabType.Advanced && (
           <AdvancedTab

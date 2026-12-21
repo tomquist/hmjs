@@ -12,5 +12,6 @@ dist/
 .gradle/
 build/
 local.properties
+*.apk
 app/build/
 app/src/main/assets/www/

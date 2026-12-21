@@ -35,6 +35,14 @@ header h1 {
   margin-bottom: 8px;
 }
 
+.risk-notice {
+  padding: 12px 20px;
+  color: #713f12;
+  background: #fef3c7;
+  border-bottom: 1px solid #f59e0b;
+  font-size: 13px;
+}
+
 /* Connection Panel */
 .connection-panel {
   background-color: #ecf0f1;

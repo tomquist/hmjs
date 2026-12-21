@@ -70,6 +70,13 @@ Open your browser to the provided URL and use the demo interface to:
 
 ## Android app
 
+> [!WARNING]
+> This is an unofficial, experimental community build and is not affiliated
+> with or supported by Marstek. It can read, and through some existing controls
+> also change, device settings. Install and use it at your own risk. Keep a
+> known-good copy of important device settings, and do not use it for
+> unattended or safety-critical operation.
+
 The repository includes a native Android shell. It reuses the React interface
 and protocol implementation, while a Kotlin bridge supplies the Web Bluetooth
 operations that Android's WebView does not provide itself. Device discovery
@@ -94,6 +101,16 @@ npm run build:android
 The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 Android Studio can also open the repository root directly after
 `npm run build:android` has generated the packaged web assets.
+
+### Download a ready-built APK
+
+Non-technical users can download the latest debug APK from the
+[GitHub Releases page](https://github.com/Grottenolm85/hmjs/releases/latest).
+On Android, open the `.apk` file and allow installation from that browser or
+file manager if prompted. Since this is a GitHub-hosted debug build, Android
+may display an “unknown app” warning; only install the file from the HMJS
+release page. The APK is not distributed through Google Play and does not
+receive automatic updates.
 
 To investigate a crash, connect a USB-debuggable phone or start an emulator,
 then run:

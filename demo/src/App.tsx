@@ -1146,6 +1146,11 @@ const App: React.FC = () => {
           {family && ` Connected device: ${DEVICE_FAMILIES[family].label}.`}
         </p>
       </header>
+      <div className="risk-notice" role="note">
+        <strong>Unofficial experimental app — use at your own risk.</strong>{" "}
+        HMJS is not affiliated with Marstek and can change battery settings.
+        Back up important settings and verify every change on the device.
+      </div>
 
       <ConnectionPanel
         isConnected={isConnected}

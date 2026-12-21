@@ -64,6 +64,32 @@ export, or clear its recordings.
 If the battery cannot connect, use **Share debug log** from the connection
 panel and include that text file with the support case.
 
+## Analyze exported cell data on a computer
+
+The Python helper in `scripts/analyze_cell_data.py` plots the exported JSON and
+calculates cell spread, persistent low/high cells, and provisional voltage
+versus SOC slopes. It expects loaded terminal measurements and labels any
+LiFePO4 curve as an assumption until a measured 10–100% calibration is supplied.
+
+```powershell
+python -m venv .venv-cell-analysis
+.\.venv-cell-analysis\Scripts\pip install -r scripts\requirements-cell-analysis.txt
+.\.venv-cell-analysis\Scripts\python scripts\analyze_cell_data.py Celldata
+```
+
+Outputs are written to `Celldata/analysis`: a PNG chart, CSV, and detailed JSON
+diagnostics. Once a measured curve is available, save points in this form and
+pass it with `--calibration`:
+
+```json
+{
+  "points": [
+    {"socPercent": 10, "voltageV": 3.25},
+    {"socPercent": 100, "voltageV": 3.45}
+  ]
+}
+```
+
 ## Build from source
 
 Requirements: Node.js, JDK 17–24, and Android SDK Platform 37.

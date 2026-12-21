@@ -13,5 +13,8 @@ dist/
 build/
 local.properties
 *.apk
+.venv-cell-analysis/
+__pycache__/
+Celldata/
 app/build/
 app/src/main/assets/www/
